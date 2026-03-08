@@ -1,15 +1,14 @@
 # InflationScope
 
-[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://inflationdashboard.streamlit.app)  
-![Version](https://img.shields.io/badge/version-v1.0-blue.svg)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://inflationdashboard.streamlit.app)
 ![Python](https://img.shields.io/badge/python-3.11+-blue.svg)
+![Version](https://img.shields.io/badge/version-v1.0-blue.svg)
+![License](https://img.shields.io/badge/license-MIT-green.svg)
+![Last Commit](https://img.shields.io/github/last-commit/dhrxv8/InflationScope)
 
 > **A personal project exploring inflation forecasting and monetary policy simulation**
 
----
-
-## Live Demo  
-**[Launch the Dashboard](https://inflationdashboard.streamlit.app/)**
+> 💡 *Screenshot coming soon — or [try the live dashboard](https://inflationdashboard.streamlit.app/) now.*
 
 ---
 
@@ -66,17 +65,30 @@ This answers questions like:
 ## Directory Structure
 
 ```
-my-inflation-dashboard/
+InflationScope/
 ├── app/
-│   └── app.py             # Main Streamlit interface
+│   └── app.py                  # Main Streamlit interface
 ├── src/
-│   ├── modeling.py        # Forecasting models
-│   ├── simulator.py       # Policy simulation engine
-│   ├── features.py        # Feature engineering
-│   └── data_ingest.py     # FRED data ingestion
-├── data/                  # Processed data and saved models
-├── notebooks/             # Research and experimentation
-└── requirements.txt       # Project dependencies
+│   ├── config.py               # Configuration and constants
+│   ├── data_ingest.py          # FRED data ingestion
+│   ├── data_fetcher.py         # Data fetching utilities
+│   ├── features.py             # Feature engineering
+│   ├── modeling.py             # Forecasting models (Prophet, SARIMA, Ensemble)
+│   ├── simulator.py            # Policy simulation engine
+│   ├── dashboard.py            # Dashboard components
+│   └── utils.py                # Utility functions
+├── data/
+│   ├── raw/                    # Raw FRED indicator CSVs (20+ series)
+│   ├── processed/              # Engineered features and beta coefficients
+│   └── forecasts/              # Saved model files and forecast outputs
+├── notebooks/
+│   ├── 01_eda.ipynb            # Exploratory data analysis
+│   ├── 02_model_selection.ipynb # Model comparison and selection
+│   └── 03_beta_calibration.ipynb # Policy simulation calibration
+├── tests/                      # Unit tests
+├── .env.example                # Environment variable template
+├── requirements.txt            # Project dependencies
+└── README.md
 ```
 
 ---
@@ -88,16 +100,6 @@ my-inflation-dashboard/
 3. Run the simulation to generate impact forecasts
 4. Interpret results through dynamic charts and data summaries
 5. Use the educational content to understand the economics
-
----
-
-## Highlights
-
-- Realistic, empirically grounded simulation logic
-- Millisecond-level policy simulations
-- Model ensemble improves prediction robustness
-- Fully interactive dashboard interface
-- Clean, open-source codebase for transparency and learning
 
 ---
 
@@ -130,8 +132,8 @@ Use the live version here:
 ### Local Setup
 
 ```bash
-git clone https://github.com/dhrxv8/inflation_dashboard.git
-cd inflation_dashboard
+git clone https://github.com/dhrxv8/InflationScope.git
+cd InflationScope
 pip install -r requirements.txt
 streamlit run app/app.py
 ```
