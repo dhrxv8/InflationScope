@@ -8,7 +8,7 @@
 
 > **A personal project exploring inflation forecasting and monetary policy simulation**
 
-> 💡 *Screenshot coming soon — or [try the live dashboard](https://inflationdashboard.streamlit.app/) now.*
+**Live dashboard:** [inflationdashboard.streamlit.app](https://inflationdashboard.streamlit.app/)
 
 ---
 
