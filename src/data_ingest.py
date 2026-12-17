@@ -6,6 +6,7 @@ with intelligent caching and ETag support for efficient updates.
 
 import json
 import logging
+import re
 import time
 from pathlib import Path
 from typing import Dict, Optional
@@ -29,6 +30,21 @@ from src.config import (
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+def _redact_query_keys(record: logging.LogRecord) -> bool:
+    """Remove API keys from request URLs, including urllib3's own retry logs."""
+    message = record.getMessage()
+    safe = re.sub(r"(?i)([?&]api_key=)[^&\s#'\"]+", r"\1[REDACTED]", message)
+    if safe != message:
+        record.msg = safe
+        record.args = ()
+    return True
+
+
+for source in ("urllib3.connectionpool", "urllib3.util.retry"):
+    logging.getLogger(source).addFilter(_redact_query_keys)
+
 
 class FREDDataFetcher:
     """
@@ -245,7 +261,8 @@ class FREDDataFetcher:
             
             # Check for FRED API errors
             if "error_message" in data_json:
-                raise ValueError(f"FRED API error: {data_json['error_message']}")
+                message = str(data_json["error_message"]).replace(self.api_key, "[REDACTED]")
+                raise ValueError(f"FRED API error: {message}")
             
             # Extract observations
             observations = data_json.get("observations", [])
@@ -264,8 +281,12 @@ class FREDDataFetcher:
             
             return df
             
-        except requests.RequestException as e:
-            logger.error(f"Failed to fetch {series_id}: {e}")
+        except requests.RequestException as error:
+            # Requests includes the full URL in HTTP and connection errors.
+            detail = type(error).__name__
+            if error.response is not None:
+                detail += f" (HTTP {error.response.status_code})"
+            logger.error("Failed to fetch %s: %s", series_id, detail)
             
             # Return cached data if available as fallback
             cached_data = self._load_cache(series_id)
@@ -273,7 +294,10 @@ class FREDDataFetcher:
                 logger.warning(f"Using stale cache for {series_id} due to API error")
                 return cached_data
             
-            raise
+            # Preserve the exception type and response for callers, but keep
+            # the original URL out of CLI output and chained tracebacks.
+            error.args = (f"FRED request failed: {detail}",)
+            raise error from None
     
     def _needs_update(self, series_id: str, etag: str) -> bool:
         """
@@ -303,8 +327,10 @@ class FREDDataFetcher:
             # 304 means not modified
             return response.status_code != 304
             
-        except Exception as e:
-            logger.warning(f"Could not check update status for {series_id}: {e}")
+        except Exception as error:
+            logger.warning(
+                "Could not check update status for %s: %s", series_id, type(error).__name__
+            )
             # If we can't check, assume we need to update
             return True
     

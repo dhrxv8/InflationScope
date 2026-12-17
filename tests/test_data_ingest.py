@@ -4,9 +4,12 @@ Tests API interactions, caching, and data processing using mocked responses.
 """
 
 import json
+import logging
 import tempfile
+import traceback
 import pytest
 import pandas as pd
+import requests
 import responses
 from pathlib import Path
 from unittest.mock import patch, MagicMock
@@ -143,6 +146,48 @@ class TestFREDDataFetcher:
         with pytest.raises(ValueError, match="FRED API error"):
             fetcher.get_series("INVALID_SERIES")
     
+    @responses.activate
+    def test_http_error_hides_key(self, fetcher, caplog):
+        responses.add(responses.GET, f"{FRED_BASE_URL}/series/observations", status=403)
+
+        with pytest.raises(requests.HTTPError) as error:
+            fetcher.get_series("DENIED", force=True)
+
+        assert error.value.response.status_code == 403
+        assert "403" in caplog.text
+        assert fetcher.api_key not in caplog.text
+        assert fetcher.api_key not in "".join(traceback.format_exception(error.value))
+
+    @responses.activate
+    def test_api_error_hides_echoed_key(self, fetcher, caplog):
+        responses.add(
+            responses.GET,
+            f"{FRED_BASE_URL}/series/observations",
+            json={"error_message": f"Invalid key: {fetcher.api_key}"},
+        )
+        with pytest.raises(ValueError, match="FRED API error") as error:
+            fetcher.get_series("INVALID", force=True)
+
+        assert fetcher.api_key not in str(error.value)
+        assert fetcher.api_key not in caplog.text
+
+    def test_update_check_hides_key(self, fetcher, caplog):
+        error = requests.Timeout(f"Timed out at /observations?api_key={fetcher.api_key}")
+        with patch.object(fetcher.session, "head", side_effect=error):
+            assert fetcher._needs_update("TEST", "etag")
+
+        assert "TEST" in caplog.text
+        assert fetcher.api_key not in caplog.text
+
+    @pytest.mark.parametrize("source", ["urllib3.connectionpool", "urllib3.util.retry"])
+    def test_retry_logs_hide_key(self, source, fetcher, caplog):
+        url = f"/observations?series_id=TEST&api_key={fetcher.api_key}&file_type=json"
+        logging.getLogger(source).warning("Retrying %s", url)
+
+        assert "series_id=TEST" in caplog.text
+        assert "file_type=json" in caplog.text
+        assert fetcher.api_key not in caplog.text
+
     @responses.activate
     def test_get_series_network_error_with_cache(self, fetcher, temp_data_dir):
         """Test fallback to cache when network request fails."""
